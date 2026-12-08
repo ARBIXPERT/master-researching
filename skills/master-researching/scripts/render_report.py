@@ -7,14 +7,15 @@ from html import escape
 import json
 from pathlib import Path
 import re
+from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-import pymupdf
+try:
+    import pymupdf
+except ImportError:
+    pymupdf = None
 
-
-PAGE_SIZE = pymupdf.paper_rect("a4")
 MARGIN = 48
-BODY = pymupdf.Rect(MARGIN, 75, PAGE_SIZE.width - MARGIN, PAGE_SIZE.height - 65)
 SOURCE_ID = re.compile(r"S[0-9]{2,4}")
 STYLE = """
 body {
@@ -166,27 +167,30 @@ def page_html(report, page, number, sources, entries, used):
 
 
 def render_page(html, number):
+    page_size = pymupdf.paper_rect("a4")
+    body = pymupdf.Rect(MARGIN, 75, page_size.width - MARGIN, page_size.height - 65)
+
     def layout(rectangle_number, _filled):
         if rectangle_number:
             raise ValueError(f"Page {number} overflows. Shorten the content and render again.")
-        return PAGE_SIZE, BODY, None
+        return page_size, body, None
 
     story = pymupdf.Story(html=html, user_css=STYLE)
     return story.write_with_links(layout)
 
 
 def add_page_furniture(page, number, as_of):
-    right = PAGE_SIZE.width - MARGIN
+    right = page.rect.width - MARGIN
     page.insert_text((MARGIN, 45), "MASTER RESEARCHING", fontname="hebo", fontsize=9, color=TEAL)
     date_label = as_of.isoformat()
     date_width = pymupdf.get_text_length(date_label, fontname="helv", fontsize=9)
     page.insert_text((right - date_width, 45), date_label, fontsize=9, color=INK)
     page.draw_line((MARGIN, 57), (right, 57), color=RULE, width=0.7)
-    page.draw_line((MARGIN, PAGE_SIZE.height - 51), (right, PAGE_SIZE.height - 51), color=RULE, width=0.7)
+    page.draw_line((MARGIN, page.rect.height - 51), (right, page.rect.height - 51), color=RULE, width=0.7)
     number_label = f"{number:02d} / 05"
     number_width = pymupdf.get_text_length(number_label, fontname="hebo", fontsize=9)
     page.insert_text(
-        (right - number_width, PAGE_SIZE.height - 34), number_label,
+        (right - number_width, page.rect.height - 34), number_label,
         fontname="hebo", fontsize=9, color=INK,
     )
 
@@ -209,13 +213,34 @@ def render(report, output_path):
     if unused_sources:
         raise ValueError(f"Uncited sources: {', '.join(sorted(unused_sources))}")
 
-    with pymupdf.open() as document:
-        for number, html in enumerate(bodies, start=1):
-            with render_page(html, number) as rendered:
-                document.insert_pdf(rendered)
-            add_page_furniture(document[-1], number, as_of)
-        document.set_metadata({"title": f"Master Researching | {subject}"})
-        output_path.write_bytes(document.tobytes(garbage=4, deflate=True))
+    title = f"Master Researching | {subject}"
+    if pymupdf is None or not hasattr(pymupdf, "Story"):
+        from basic_pdf import render_pdf
+
+        pdf = render_pdf(bodies, as_of.isoformat(), title)
+        backend = "built-in"
+    else:
+        with pymupdf.open() as document:
+            for number, html in enumerate(bodies, start=1):
+                with render_page(html, number) as rendered:
+                    if len(rendered) != 1:
+                        raise ValueError(f"Page {number} did not render as a single page")
+                    document.insert_pdf(rendered)
+                add_page_furniture(document[-1], number, as_of)
+            document.set_metadata({"title": title})
+            pdf = document.tobytes(garbage=4, deflate=True)
+        backend = "PyMuPDF"
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=output_path.parent, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+        try:
+            temporary.write(pdf)
+            temporary.close()
+            temporary_path.replace(output_path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    return backend
 
 
 def main():
@@ -227,9 +252,10 @@ def main():
         parser.error("Choose a separate output path ending in .pdf")
     try:
         report = json.loads(args.report_json.read_text(encoding="utf-8"))
-        render(report, args.output_pdf)
+        backend = render(report, args.output_pdf)
     except (OSError, ValueError) as exc:
         parser.exit(1, f"Cannot render report: {exc}\n")
+    print(f"Created five-page PDF ({backend}): {args.output_pdf.resolve()}")
 
 
 if __name__ == "__main__":
