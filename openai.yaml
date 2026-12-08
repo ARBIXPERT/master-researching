@@ -1,0 +1,4 @@
+interface:
+  display_name: "Master Researching"
+  short_description: "Globale Due Diligence mit 5-seitigem PDF"
+  default_prompt: "Nutze $master-researching für eine öffentliche Due-Diligence-Prüfung und erstelle ein fünfseitiges PDF."
