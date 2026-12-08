@@ -12,7 +12,7 @@ Der Bericht nennt den Stichtag, die tatsächlich geprüften Länder und Quellen,
 
 Bitte den Skill Installer in Codex, das Verzeichnis [skills/master-researching](skills/master-researching/) aus diesem GitHub-Repository zu installieren. Gib ihm dazu die URL des Verzeichnisses.
 
-Für eine manuelle Installation klone das Repository oder entpacke den GitHub-Download und kopiere den vollständigen Ordner `skills/master-researching` nach `.agents/skills/` im Projekt oder nach `~/.agents/skills/` für alle deine Projekte. Öffne danach eine neue Unterhaltung. Der Skill benötigt Webzugriff und eine Umgebung, die PDF-Dateien erzeugen und bereitstellen kann. Der mitgelieferte Renderer verwendet Python 3.10+ und PyMuPDF ab 1.24.
+Für eine manuelle Installation klone das Repository oder entpacke den GitHub-Download und kopiere den vollständigen Ordner `skills/master-researching` nach `.agents/skills/` im Projekt oder nach `~/.agents/skills/` für alle deine Projekte. Öffne danach eine neue Unterhaltung. Der Skill benötigt Webzugriff und eine Umgebung, die PDF-Dateien erzeugen und bereitstellen kann. Der mitgelieferte Renderer verwendet Python 3.10+. PyMuPDF ab 1.24 ist für Texte in weiteren Schriftsystemen verfügbar. Ohne PyMuPDF nutzt der Renderer für westeuropäische Texte automatisch die Python-Standardbibliothek. Der Skill erzeugt und verlinkt das fünfseitige PDF direkt bei jedem Prüfauftrag.
 
 ## Beispielaufträge
 
